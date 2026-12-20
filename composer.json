@@ -13,7 +13,19 @@
     },
     "autoload": {
         "psr-4": {
-            "app\\": "app"
+            "app\\": "app",
+            "think\\": [
+                "vendor/topthink/framework/src/think/",
+                "vendor/topthink/think-helper/src",
+                "vendor/topthink/think-orm/src"
+            ],
+            "think\\captcha\\": "vendor/topthink/think-captcha/src/",
+            "think\\app\\": "vendor/topthink/think-multi-app/src/",
+            "Firebase\\JWT\\": "vendor/firebase/php-jwt/src",
+            "Psr\\Container\\": "vendor/psr/container/src/",
+            "Psr\\Http\\Message\\": "vendor/psr/http-message/src/",
+            "Psr\\Log\\": "vendor/psr/log/Psr/Log/",
+            "Psr\\SimpleCache\\": "vendor/psr/simple-cache/src/"
         }
     },
     "config": {
