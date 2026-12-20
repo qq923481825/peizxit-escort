@@ -15,14 +15,13 @@ class ApiAuth
         $token = preg_replace('/^Bearer\s+/i', '', $token);
 
         if (!$token) {
-            throw new BusinessException(40100, 'Not logged in or session expired');
+            throw new BusinessException(40100, '未登录或登录已过期');
         }
 
         try {
             $payload = Jwt::decode($token);
         } catch (\Throwable $e) {
-            @file_put_contents(root_path() . 'runtime/jwt_debug.log', date('Y-m-d H:i:s') . ' ' . get_class($e) . ': ' . $e->getMessage() . ' token=' . $token . "\n", FILE_APPEND);
-            throw new BusinessException(40100, 'Login credential expired, please sign in again');
+            throw new BusinessException(40100, '登录凭证已失效，请重新登录');
         }
 
         $request->userId = (int) ($payload['user_id'] ?? 0);

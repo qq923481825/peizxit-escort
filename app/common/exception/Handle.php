@@ -5,19 +5,13 @@ namespace app\common\exception;
 use app\common\library\Result;
 use think\exception\Handle as BaseHandle;
 use think\facade\Log;
+use think\Response;
 use Throwable;
 
 class Handle extends BaseHandle
 {
-    public function render($request, Throwable $e)
+    public function render($request, Throwable $e): Response
     {
-        // 调试：落盘真实异常信息
-        @file_put_contents(
-            root_path() . 'runtime/debug_ex.log',
-            date('Y-m-d H:i:s') . ' [' . get_class($e) . '] ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine() . "\n" . $e->getTraceAsString() . "\n\n",
-            FILE_APPEND
-        );
-
         if ($e instanceof BusinessException) {
             return Result::error($e->getCode() ?: 50000, $e->getMessage());
         }
