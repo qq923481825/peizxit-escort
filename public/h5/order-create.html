@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>填写预约信息 - 智慧陪诊</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="page-pad">
+  <div class="page-head">
+    <a href="javascript:history.back()" style="color:var(--text-sub)">‹ 返回</a>
+    <h2>预约下单</h2>
+  </div>
+
+  <div class="card" id="productBox"></div>
+
+  <div class="card">
+    <div class="form-row">
+      <div class="form-item">
+        <label>就诊人姓名</label>
+        <input id="patient_name" placeholder="请输入姓名">
+      </div>
+      <div class="form-item">
+        <label>联系电话</label>
+        <input id="patient_mobile" maxlength="11" placeholder="手机号">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-item">
+        <label>选择医院</label>
+        <select id="hospital"><option value="0">请选择医院</option></select>
+      </div>
+      <div class="form-item">
+        <label>科室</label>
+        <select id="department"><option value="0">请选择科室</option></select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-item">
+        <label>就诊时间</label>
+        <input id="appointment_time" type="datetime-local">
+      </div>
+      <div class="form-item">
+        <label>服务时长（分钟）</label>
+        <input id="service_duration" type="number" value="60" min="30">
+      </div>
+    </div>
+    <div class="form-item">
+      <label>病情 / 需求描述</label>
+      <textarea id="disease_desc" placeholder="请简要描述病情、症状、需要协助的事项（选填）"></textarea>
+    </div>
+    <div class="form-item">
+      <label>备注</label>
+      <textarea id="remark" placeholder="其他需要陪诊员注意的事项（选填）"></textarea>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-sub)">
+      <input type="checkbox" id="consent" checked> 我已阅读并同意《陪诊服务协议》，授权平台使用就诊资料用于本次服务
+    </label>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <span style="color:var(--text-sub)">预估费用</span>
+      <span id="price" style="color:var(--red);font-weight:700;font-size:18px">¥0.00</span>
+    </div>
+  </div>
+
+  <div style="margin:0 16px">
+    <button class="btn" onclick="submitOrder()">提交订单</button>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script>
+    App.requireLogin();
+    const params = new URLSearchParams(location.search);
+    const productId = params.get('id') || 1;
+    let hospitals = [];
+
+    async function init() {
+      const p = await App.get('/api/service/products/' + productId).catch(() => null);
+      if (p) {
+        document.getElementById('productBox').innerHTML = `
+          <div class="svc-info">
+            <div style="font-weight:600;font-size:16px">${p.name}</div>
+            <div style="color:var(--text-sub);font-size:12px;margin-top:4px">${p.subtitle || ''}</div>
+            <div style="color:var(--text-light);font-size:11px;margin-top:8px">${p.service_notice || ''}</div>
+          </div>`;
+      }
+      hospitals = await App.get('/api/hospitals');
+      document.getElementById('hospital').innerHTML = '<option value="0">请选择医院</option>' +
+        hospitals.map(h => `<option value="${h.id}">${h.name}</option>`).join('');
+      quote();
+    }
+
+    document.getElementById('hospital').onchange = async function () {
+      const hid = this.value;
+      if (!hid) return;
+      const deps = await App.get('/api/hospitals/' + hid + '/departments');
+      document.getElementById('department').innerHTML = '<option value="0">请选择科室</option>' +
+        deps.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+    };
+
+    async function quote() {
+      const duration = parseInt(document.getElementById('service_duration').value) || 60;
+      try {
+        const q = await App.post('/api/orders/price', { product_id: +productId, service_duration: duration });
+        document.getElementById('price').textContent = '¥' + App.fen(q.payable_amount);
+      } catch (e) {}
+    }
+    document.getElementById('service_duration').onchange = quote;
+
+    async function submitOrder() {
+      const data = {
+        product_id: +productId,
+        patient_name: document.getElementById('patient_name').value.trim(),
+        patient_mobile: document.getElementById('patient_mobile').value.trim(),
+        hospital_id: +document.getElementById('hospital').value,
+        department_id: +document.getElementById('department').value,
+        appointment_time: document.getElementById('appointment_time').value.replace('T', ' '),
+        service_duration: +document.getElementById('service_duration').value,
+        disease_desc: document.getElementById('disease_desc').value,
+        remark: document.getElementById('remark').value,
+        consent_status: document.getElementById('consent').checked ? 1 : 0,
+        city_code: '110100',
+      };
+      if (!data.patient_name) return App.toast('请填写就诊人姓名');
+      if (!data.appointment_time) return App.toast('请选择就诊时间');
+      try {
+        const res = await App.post('/api/orders', data);
+        App.toast('下单成功，正在跳转支付');
+        setTimeout(() => location.href = 'pay.html?orderNo=' + res.order_no, 800);
+      } catch (e) {}
+    }
+
+    init();
+  </script>
+</body>
+</html>

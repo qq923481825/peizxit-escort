@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>登录 - 智慧陪诊</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div style="padding:60px 28px 0">
+    <div style="text-align:center;margin-bottom:36px">
+      <div style="width:72px;height:72px;border-radius:22px;background:var(--primary-light);display:inline-flex;align-items:center;justify-content:center;font-size:38px">🏥</div>
+      <h1 style="font-size:22px;margin-top:14px">智慧陪诊平台</h1>
+      <p style="color:var(--text-sub);margin-top:6px">专业陪诊 · 就医更安心</p>
+    </div>
+
+    <div class="form-item">
+      <label>手机号</label>
+      <input id="mobile" type="tel" maxlength="11" placeholder="请输入手机号（演示可留空）">
+    </div>
+    <div class="form-item">
+      <label>昵称</label>
+      <input id="nickname" type="text" placeholder="请输入昵称">
+    </div>
+
+    <button class="btn" onclick="doLogin()">登录 / 注册</button>
+    <p style="text-align:center;color:var(--text-light);font-size:11px;margin-top:20px">登录即代表同意《服务协议》与《隐私政策》</p>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script>
+    async function doLogin() {
+      const mobile = document.getElementById('mobile').value.trim();
+      const nickname = document.getElementById('nickname').value.trim() || '陪诊用户';
+      try {
+        const data = await App.post('/api/auth/login', { mobile, nickname });
+        App.setToken(data.token);
+        location.href = 'index.html';
+      } catch (e) {}
+    }
+  </script>
+</body>
+</html>

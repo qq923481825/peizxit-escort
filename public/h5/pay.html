@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>订单支付 - 智慧陪诊</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="page-pad">
+  <div class="page-head"><h2>确认支付</h2></div>
+  <div class="card" id="orderBox"></div>
+  <div class="card">
+    <div class="form-item">
+      <label>支付方式</label>
+      <div class="tag-list">
+        <div class="tag-chip active">💚 微信支付（演示）</div>
+        <div class="tag-chip">💙 支付宝（预留）</div>
+      </div>
+    </div>
+  </div>
+  <div style="margin:0 16px">
+    <button class="btn" onclick="doPay()">立即支付</button>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script>
+    App.requireLogin();
+    const orderNo = new URLSearchParams(location.search).get('orderNo');
+    let order;
+
+    async function load() {
+      order = await App.get('/api/orders/' + orderNo);
+      document.getElementById('orderBox').innerHTML = `
+        <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+          <span class="no">订单号：${order.order_no}</span>
+          <span class="status-tag">${App.statusLabel(order.status)}</span>
+        </div>
+        <div style="font-weight:600">${order.extend && order.extend.service_type ? serviceName(order.extend.service_type) : '陪诊服务'}</div>
+        <div style="color:var(--text-sub);font-size:12px;margin-top:6px">就诊时间：${order.appointment_time || '—'}</div>
+        <div style="margin-top:14px;display:flex;justify-content:space-between">
+          <span>应付金额</span>
+          <span style="color:var(--red);font-weight:700;font-size:20px">¥${App.fen(order.payable_amount)}</span>
+        </div>`;
+    }
+
+    function serviceName(t){
+      const map={full_escort:'全程陪诊',registration:'预约挂号',inspection_queue:'排队检查',payment_agent:'缴费代办',medicine_delivery:'买药取送',errand_delivery:'跑腿到家',vip_service:'VIP服务',consultation_agent:'代问诊'};
+      return map[t]||'陪诊服务';
+    }
+
+    async function doPay() {
+      try {
+        await App.post('/api/orders/' + orderNo + '/pay', {});
+        App.toast('支付成功');
+        setTimeout(() => location.href = 'orders.html', 900);
+      } catch (e) {}
+    }
+
+    load();
+  </script>
+</body>
+</html>

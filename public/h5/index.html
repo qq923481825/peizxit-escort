@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>智慧陪诊 - 首页</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="page-pad">
+  <!-- 顶部搜索 -->
+  <div class="topbar">
+    <div class="search-box">
+      <span class="icon">🔍</span>
+      <input id="kw" placeholder="输入疾病、症状、医院、科室、检查" onkeydown="if(event.key==='Enter')location.href='service.html?kw='+encodeURIComponent(this.value)">
+      <span class="bell" onclick="location.href='orders.html'">🔔<i class="dot"></i></span>
+    </div>
+
+    <!-- 双主入口 -->
+    <div class="entry-grid">
+      <div class="entry-card" onclick="location.href='service.html'">
+        <div class="entry-icon">💬</div>
+        <div><div class="entry-title">快速提问</div><div class="entry-sub">专家在线解答</div></div>
+      </div>
+      <div class="entry-card" onclick="location.href='service.html'">
+        <div class="entry-icon">🩺</div>
+        <div><div class="entry-title">找医生</div><div class="entry-sub">在线预约陪诊</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 分类快捷宫格 -->
+  <div class="cat-grid" id="catGrid"></div>
+
+  <!-- 科普 Banner -->
+  <div class="banner" id="homeBanner">
+    <h3 id="bannerTitle">冬季就医陪护指南</h3>
+    <p id="bannerSub">专业陪诊员全程协助，就诊更安心</p>
+    <span class="tag">一对一陪诊</span>
+  </div>
+
+  <!-- 热门服务 -->
+  <div class="page-head"><h2>热门服务</h2><span class="more" style="float:right;color:var(--text-light);font-size:12px" onclick="location.href='service.html'">更多 ›</span></div>
+  <div class="prod-grid" id="prodList"></div>
+
+  <!-- 推荐陪诊员 -->
+  <div class="page-head"><h2>推荐陪诊员</h2></div>
+  <div class="card">
+    <div id="companionList"></div>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script>
+    App.requireLogin();
+
+    const CAT_ICON = { full_escort:'🧑‍🤝‍🧑', registration:'📝', inspection_queue:'⏳', payment_agent:'💳', medicine_delivery:'💊', errand_delivery:'🛵', vip_service:'👑', consultation_agent:'🩺' };
+    function catIcon(code){ return CAT_ICON[code] || '🏥'; }
+
+    async function loadHome(){
+      const home = await App.get('/api/home');
+      document.getElementById('catGrid').innerHTML = home.categories.slice(0,4).map(c =>
+        `<div class="cat-item" onclick="location.href='service.html?cat=${c.id}'">
+          <div class="cat-icon">${catIcon(c.code)}</div><span>${c.name}</span></div>`).join('');
+
+      document.getElementById('bannerTitle').textContent = home.banner.title;
+      document.getElementById('bannerSub').textContent = home.banner.subtitle;
+
+      document.getElementById('prodList').innerHTML = home.products.map(p => `
+        <div class="prod-card" onclick="location.href='order-create.html?id=${p.id}'">
+          <div class="prod-thumb">${catIcon(p.service_type)}</div>
+          <div class="prod-name">${p.name}</div>
+          <div class="prod-desc">${p.subtitle || ''}</div>
+          <div class="prod-price"><small>¥</small>${App.fen(p.base_price)} 起</div>
+        </div>`).join('');
+
+      document.getElementById('companionList').innerHTML = home.companions.map(d => `
+        <div class="doc-card">
+          <div class="avatar">👤</div>
+          <div>
+            <div style="font-weight:600">${d.real_name} <span class="doc-score">⭐ ${d.score}</span></div>
+            <div class="doc-meta"><span>已服务 ${d.service_count} 单</span><span>${d.hospital_name || ''}</span></div>
+            <div style="color:var(--text-sub);font-size:12px;margin-top:4px">${d.intro || ''}</div>
+          </div>
+          <button class="svc-btn" onclick="location.href='service.html'">预约</button>
+        </div>`).join('') || '<div class="empty"><div class="ei">🩺</div>暂无陪诊员</div>';
+    }
+
+    loadHome().catch(e => { App.toast('首页加载失败'); });
+    App.renderTabbar('home');
+  </script>
+</body>
+</html>
