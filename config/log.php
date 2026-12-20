@@ -1,8 +1,8 @@
 <?php
 // 日志配置
 return [
-    'default' => env('log.type', 'file'),
-    'stores'  => [
+    'default' => env('log.channel', 'file'),
+    'channels'  => [
         'file' => [
             'type'      => 'File',
             'path'      => '',
