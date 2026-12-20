@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>订单详情 - 智慧陪诊</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="page-pad">
+  <div class="page-head">
+    <a href="javascript:history.back()" style="color:var(--text-sub)">‹ 返回</a>
+    <h2>订单详情</h2>
+  </div>
+  <div id="box"></div>
+
+  <script src="js/app.js"></script>
+  <script>
+    App.requireLogin();
+    const orderNo = new URLSearchParams(location.search).get('orderNo');
+
+    async function load() {
+      const o = await App.get('/api/orders/' + orderNo);
+      const steps = ['待支付','已支付','待派单','待接单','已接单','服务中','待确认','已完成'];
+      document.getElementById('box').innerHTML = `
+        <div class="card">
+          <div class="order-head">
+            <span class="no">${o.order_no}</span>
+            <span class="status-tag">${App.statusLabel(o.status)}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-top:10px">
+            <span style="color:var(--text-sub);font-size:12px">就诊人</span><span>${o.patient_name || '—'}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-top:8px">
+            <span style="color:var(--text-sub);font-size:12px">联系电话</span><span>${o.patient_mobile || '—'}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-top:8px">
+            <span style="color:var(--text-sub);font-size:12px">就诊时间</span><span>${o.appointment_time || '—'}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-top:8px">
+            <span style="color:var(--text-sub);font-size:12px">服务时长</span><span>${o.service_duration} 分钟</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-top:14px">
+            <span>实付金额</span><span style="color:var(--red);font-weight:700">¥${App.fen(o.payable_amount)}</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><h3>服务进度</h3></div>
+          <div id="records"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><h3>病情描述</h3></div>
+          <p style="color:var(--text-sub)">${(o.extend && o.extend.disease_desc) || '无'}</p>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><h3>状态记录</h3></div>
+          <div id="logs"></div>
+        </div>`;
+
+      const records = o.records || [];
+      document.getElementById('records').innerHTML = records.length
+        ? records.map(r => `<div style="padding:8px 0;border-bottom:1px solid var(--line)">
+            <div style="font-size:12px;color:var(--text-light)">${r.create_time}</div>
+            <div>${r.content || r.action_type}</div></div>`).join('')
+        : '<div class="empty" style="padding:20px"><div class="ei">🕐</div>暂无服务记录</div>';
+
+      const logs = o.logs || [];
+      document.getElementById('logs').innerHTML = logs.length
+        ? logs.map(l => `<div style="padding:8px 0;border-bottom:1px solid var(--line)">
+            <div style="font-size:12px;color:var(--text-light)">${l.create_time}</div>
+            <div>${App.statusLabel(l.from_status)} → ${App.statusLabel(l.to_status)}</div>
+            ${l.remark ? `<div style="color:var(--text-sub);font-size:12px">${l.remark}</div>` : ''}</div>`).join('')
+        : '<div class="empty" style="padding:20px">暂无记录</div>';
+    }
+    load();
+  </script>
+</body>
+</html>

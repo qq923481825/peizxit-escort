@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>评价 - 智慧陪诊</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="page-pad">
+  <div class="page-head">
+    <a href="javascript:history.back()" style="color:var(--text-sub)">‹ 返回</a>
+    <h2>服务评价</h2>
+  </div>
+  <div class="card">
+    <div class="form-item">
+      <label>综合评分</label>
+      <div class="tag-list" id="scoreBox">
+        <div class="tag-chip" data-s="5">⭐ 5 非常满意</div>
+        <div class="tag-chip" data-s="4">⭐ 4 满意</div>
+        <div class="tag-chip" data-s="3">⭐ 3 一般</div>
+      </div>
+    </div>
+    <div class="form-item">
+      <label>评价标签</label>
+      <div class="tag-list" id="tagBox">
+        <div class="tag-chip">态度热情</div>
+        <div class="tag-chip">流程熟悉</div>
+        <div class="tag-chip">准时到达</div>
+        <div class="tag-chip">记录详细</div>
+        <div class="tag-chip">耐心细致</div>
+      </div>
+    </div>
+    <div class="form-item">
+      <label>评价内容</label>
+      <textarea id="content" placeholder="分享本次陪诊服务的体验（选填）"></textarea>
+    </div>
+  </div>
+  <div style="margin:0 16px">
+    <button class="btn" onclick="submit()">提交评价</button>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script>
+    App.requireLogin();
+    const orderNo = new URLSearchParams(location.search).get('orderNo');
+    let score = 5;
+    const tags = [];
+
+    document.getElementById('scoreBox').addEventListener('click', e => {
+      const c = e.target.closest('.tag-chip'); if (!c) return;
+      document.querySelectorAll('#scoreBox .tag-chip').forEach(x => x.classList.remove('active'));
+      c.classList.add('active'); score = +c.dataset.s;
+    });
+    document.getElementById('tagBox').addEventListener('click', e => {
+      const c = e.target.closest('.tag-chip'); if (!c) return;
+      c.classList.toggle('active');
+      const t = c.textContent;
+      c.classList.contains('active') ? tags.push(t) : tags.splice(tags.indexOf(t), 1);
+    });
+
+    async function submit() {
+      try {
+        await App.post('/api/orders/' + orderNo + '/evaluate', { score, tags, content: document.getElementById('content').value });
+        App.toast('评价成功');
+        setTimeout(() => location.href = 'orders.html', 800);
+      } catch (e) {}
+    }
+  </script>
+</body>
+</html>
