@@ -65,7 +65,10 @@ class PaymentService
                 'paid_time'      => date('Y-m-d H:i:s'),
             ]);
 
-            (new OrderStateService())->transition($orderId, OrderStatus::WAIT_DISPATCH, 'system', 0, '支付成功');
+            // 待支付 → 已支付，回写支付状态，再进入待派单
+            (new OrderStateService())->transition($orderId, OrderStatus::PAID, 'system', 0, '支付成功');
+            Order::where('id', $orderId)->update(['pay_status' => 2]);
+            (new OrderStateService())->transition($orderId, OrderStatus::WAIT_DISPATCH, 'system', 0, '进入待派单');
         });
     }
 
