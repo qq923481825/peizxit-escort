@@ -36,7 +36,7 @@ class Auth
                 'status'          => 1,
                 'register_channel'=> 'h5',
                 'create_time'     => date('Y-m-d H:i:s'),
-                'update_time'      => date('Y-m-d H:i:s'),
+                'update_time'     => date('Y-m-d H:i:s'),
             ]);
             $member = Member::find($id);
         }
@@ -77,5 +77,37 @@ class Auth
         }
         $token = Jwt::issue(['user_id' => $member->id, 'user_type' => 'member']);
         return Result::success(['token' => $token]);
+    }
+
+    /**
+     * Companion login by mobile (audit approved)
+     */
+    public function companionLogin(Request $request)
+    {
+        $mobile = trim((string) $request->post('mobile', ''));
+        if (!$mobile) {
+            throw new BusinessException(40000, 'Mobile number required');
+        }
+        $companion = Db::name('companion')->where('mobile', $mobile)->where('audit_status', 1)->find();
+        if (!$companion) {
+            throw new BusinessException(40400, 'Companion not found or not approved');
+        }
+        $token = Jwt::issue([
+            'user_type'   => 'companion',
+            'companion_id' => (int) $companion['id'],
+            'user_id'     => (int) $companion['user_id'],
+            'mobile'      => $mobile,
+        ]);
+        return Result::success([
+            'token'    => $token,
+            'companion' => [
+                'id'         => $companion['id'],
+                'companion_no' => $companion['companion_no'],
+                'real_name'  => $companion['real_name'],
+                'mobile'     => $companion['mobile'],
+                'status'     => $companion['status'],
+                'score'      => $companion['score'],
+            ],
+        ]);
     }
 }
