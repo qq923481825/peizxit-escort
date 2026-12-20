@@ -11,6 +11,13 @@ class Handle extends BaseHandle
 {
     public function render($request, Throwable $e)
     {
+        // 调试：落盘真实异常信息
+        @file_put_contents(
+            root_path() . 'runtime/debug_ex.log',
+            date('Y-m-d H:i:s') . ' [' . get_class($e) . '] ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine() . "\n" . $e->getTraceAsString() . "\n\n",
+            FILE_APPEND
+        );
+
         if ($e instanceof BusinessException) {
             return Result::error($e->getCode() ?: 50000, $e->getMessage());
         }
