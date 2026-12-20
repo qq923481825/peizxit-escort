@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>运营看板 - 智慧陪诊后台</title>
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="logo">🏥 智慧陪诊后台</div>
+      <nav class="menu" id="menu"></nav>
+    </aside>
+    <main class="main">
+      <div class="topbar">
+        <h2 id="pageTitle">运营看板</h2>
+        <div class="user" id="userInfo">管理员 <button class="btn-sm" onclick="Admin.logout()">退出</button></div>
+      </div>
+      <div id="content"></div>
+    </main>
+  </div>
+
+  <script src="js/admin.js"></script>
+  <script>
+    if (!Admin.token) location.href = 'login.html';
+
+    const MENUS = [
+      { key: 'dashboard', label: '📊 运营看板', render: renderDashboard },
+      { key: 'orders', label: '📋 订单管理', render: renderOrders },
+      { key: 'users', label: '👥 用户管理', render: renderUsers },
+      { key: 'companions', label: '🧑‍⚕️ 陪诊员', render: renderCompanions },
+      { key: 'merchants', label: '🏢 商户管理', render: renderMerchants },
+      { key: 'products', label: '🧾 服务商品', render: renderProducts },
+      { key: 'hospitals', label: '🏥 医院科室', render: renderHospitals },
+      { key: 'finance', label: '💰 财务管理', render: renderFinance },
+      { key: 'config', label: '⚙️ 系统配置', render: renderConfig },
+    ];
+
+    function renderMenu(active) {
+      document.getElementById('menu').innerHTML = MENUS.map(m =>
+        `<a href="javascript:switchMenu('${m.key}')" class="${m.key===active?'active':''}">${m.label}</a>`).join('');
+    }
+
+    function switchMenu(key) {
+      const m = MENUS.find(x => x.key === key);
+      document.getElementById('pageTitle').textContent = m.label.replace(/^\S+\s/, '');
+      renderMenu(key);
+      m.render();
+    }
+
+    async function renderDashboard() {
+      const d = await Admin.get('/admin/statistics');
+      document.getElementById('content').innerHTML = `
+        <div class="stat-grid">
+          <div class="stat-card"><div class="label">用户总数</div><div class="num">${d.user_total}</div></div>
+          <div class="stat-card"><div class="label">陪诊员 / 在线</div><div class="num green">${d.companion_total} / ${d.companion_online}</div></div>
+          <div class="stat-card"><div class="label">今日订单</div><div class="num">${d.order_today}</div></div>
+          <div class="stat-card"><div class="label">今日成交额(元)</div><div class="num green">${Admin.fen(d.gmv_today)}</div></div>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-card"><div class="label">本月成交额(元)</div><div class="num">${Admin.fen(d.gmv_month)}</div></div>
+          <div class="stat-card"><div class="label">待审核退款</div><div class="num" style="color:#f59e0b">${d.refund_pending}</div></div>
+          <div class="stat-card"><div class="label">待审核提现</div><div class="num" style="color:#f59e0b">${d.withdraw_pending}</div></div>
+          <div class="stat-card"><div class="label">订单总量</div><div class="num">${d.order_total}</div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title">订单状态分布</div>
+          <table><thead><tr><th>状态</th><th>订单数</th></tr></thead><tbody id="statusDist"></tbody></table>
+        </div>`;
+      document.getElementById('statusDist').innerHTML = (d.order_status_dist||[]).map(r =>
+        `<tr><td>${Admin.statusLabel(+r.status)}</td><td>${r.cnt}</td></tr>`).join('') || '<tr><td colspan="2">暂无数据</td></tr>';
+    }
+
+    async function renderOrders() {
+      const res = await Admin.get('/admin/orders');
+      const list = res.data || res.rows || [];
+      document.getElementById('content').innerHTML = `
+        <div class="panel">
+          <div class="toolbar">
+            <input id="kw" placeholder="订单号 / 就诊人" onkeydown="if(event.key==='Enter')reloadOrders()">
+            <button class="btn-sm solid" onclick="reloadOrders()">查询</button>
+          </div>
+          <table><thead><tr>
+            <th>订单号</th><th>就诊人</th><th>预约时间</th><th>金额</th><th>状态</th><th>派单</th><th>操作</th>
+          </tr></thead><tbody id="orderBody"></tbody></table>
+        </div>`;
+      paintOrders(list);
+    }
+    function reloadOrders(){
+      const kw = document.getElementById('kw').value.trim();
+      Admin.get('/admin/orders', kw?{keyword:kw}:{}).then(r=>paintOrders(r.data||r.rows||[]));
+    }
+    function paintOrders(list){
+      document.getElementById('orderBody').innerHTML = list.map(o => `
+        <tr>
+          <td>${o.order_no}</td><td>${o.patient_name||'—'}</td><td>${o.appointment_time||'—'}</td>
+          <td>¥${Admin.fen(o.payable_amount)}</td><td>${Admin.statusTag(+o.status)}</td>
+          <td>${o.companion_id?'陪诊员#'+o.companion_id:'未派单'}</td>
+          <td>
+            <button class="btn-sm" onclick="dispatch('${o.order_no}')">派单</button>
+            <button class="btn-sm danger" onclick="refund('${o.order_no}')">退款</button>
+          </td>
+        </tr>`).join('') || '<tr><td colspan="7">暂无订单</td></tr>';
+    }
+
+    async function dispatch(orderNo){
+      const res = await Admin.get('/admin/companions');
+      const list = res.data||res.rows||[];
+      const ids = list.filter(c=>c.audit_status==1).map(c=>`${c.id}:${c.real_name}`).join('\n');
+      const companionId = prompt('输入陪诊员ID进行派单（可选：\n'+ids+'）');
+      if (!companionId) return;
+      await Admin.post('/admin/orders/'+orderNo+'/dispatch', { companion_id: +companionId });
+      Admin.toast('派单成功'); reloadOrders();
+    }
+    async function refund(orderNo){
+      const pass = confirm('确认同意该订单退款吗？取消则驳回。');
+      await Admin.post('/admin/orders/'+orderNo+'/refund', { pass: pass?1:0 });
+      Admin.toast(pass?'已同意退款':'已驳回'); reloadOrders();
+    }
+
+    async function renderUsers() {
+      const res = await Admin.get('/admin/users');
+      const list = res.data||res.rows||[];
+      document.getElementById('content').innerHTML = `
+        <div class="panel"><table><thead><tr><th>ID</th><th>昵称</th><th>手机号</th><th>会员等级</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody>${list.map(u=>`<tr>
+          <td>${u.id}</td><td>${u.nickname}</td><td>${u.mobile||'—'}</td>
+          <td>${u.vip_level||0}</td>
+          <td><span class="tag ${u.status==1?'green':'gray'}">${u.status==1?'正常':'禁用'}</span></td>
+          <td><button class="btn-sm" onclick="toggleUser(${u.id},${u.status==1?0:1})">${u.status==1?'禁用':'启用'}</button></td>
+        </tr>`).join('')||'<tr><td colspan="6">暂无用户</td></tr>'}</tbody></table></div>`;
+    }
+    async function toggleUser(id,status){ await Admin.request('PUT','/admin/users/'+id+'/status',{status}); Admin.toast('已更新'); renderUsers(); }
+
+    async function renderCompanions() {
+      const res = await Admin.get('/admin/companions');
+      const list = res.data||res.rows||[];
+      document.getElementById('content').innerHTML = `
+        <div class="panel"><table><thead><tr><th>编号</th><th>姓名</th><th>城市</th><th>评分</th><th>完成单量</th><th>审核</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody>${list.map(c=>`<tr>
+          <td>${c.companion_no}</td><td>${c.real_name}</td><td>${c.city_code||'—'}</td>
+          <td>⭐ ${c.score}</td><td>${c.service_count}</td>
+          <td><span class="tag ${c.audit_status==1?'green':(c.audit_status==2?'red':'orange')}">${c.audit_status==1?'通过':(c.audit_status==2?'驳回':'待审核')}</span></td>
+          <td><span class="tag ${c.status==1?'green':'gray'}">${{1:'在线',2:'忙碌',3:'离线',4:'禁用'}[c.status]||'待审核'}</span></td>
+          <td>${c.audit_status!=1?`<button class="btn-sm solid" onclick="auditCompanion(${c.id},1)">通过</button><button class="btn-sm danger" onclick="auditCompanion(${c.id},2)">驳回</button>`:'—'}</td>
+        </tr>`).join('')||'<tr><td colspan="8">暂无陪诊员</td></tr>'}</tbody></table></div>`;
+    }
+    async function auditCompanion(id,status){ await Admin.post('/admin/companions/'+id+'/audit',{audit_status:status}); Admin.toast('审核完成'); renderCompanions(); }
+
+    async function renderMerchants() {
+      const res = await Admin.get('/admin/merchants');
+      const list = res.data||res.rows||[];
+      document.getElementById('content').innerHTML = `
+        <div class="panel"><table><thead><tr><th>编号</th><th>名称</th><th>联系人</th><th>电话</th><th>抽成</th><th>状态</th></tr></thead>
+        <tbody>${list.map(m=>`<tr>
+          <td>${m.merchant_no}</td><td>${m.name}</td><td>${m.contact_name}</td><td>${m.contact_mobile}</td>
+          <td>${(m.commission_rate/10000).toFixed(1)}%</td>
+          <td><span class="tag ${m.status==1?'green':(m.status==2?'red':'orange')}">${{0:'待审核',1:'正常',2:'冻结'}[m.status]}</span></td>
+        </tr>`).join('')||'<tr><td colspan="6">暂无商户</td></tr>'}</tbody></table></div>`;
+    }
+
+    async function renderProducts() {
+      const list = await Admin.get('/admin/products');
+      document.getElementById('content').innerHTML = `
+        <div class="panel">
+          <div class="panel-title">服务商品 <button class="btn-sm solid" onclick="alert('演示：商品新增可在数据库 service_product 表维护')">新增商品</button></div>
+          <table><thead><tr><th>ID</th><th>名称</th><th>类型</th><th>基础价</th><th>单位价</th><th>状态</th></tr></thead>
+          <tbody>${list.map(p=>`<tr>
+            <td>${p.id}</td><td>${p.name}</td><td>${p.service_type}</td>
+            <td>¥${Admin.fen(p.base_price)}</td><td>¥${Admin.fen(p.unit_price)}/${p.unit_name}</td>
+            <td><span class="tag ${p.status==1?'green':'gray'}">${p.status==1?'上架':'下架'}</span></td>
+          </tr>`).join('')||'<tr><td colspan="6">暂无商品</td></tr>'}</tbody></table>
+        </div>`;
+    }
+
+    async function renderHospitals() {
+      const list = await Admin.get('/admin/hospitals');
+      document.getElementById('content').innerHTML = `
+        <div class="panel"><table><thead><tr><th>ID</th><th>医院名称</th><th>等级</th><th>地址</th><th>电话</th><th>状态</th></tr></thead>
+        <tbody>${list.map(h=>`<tr>
+          <td>${h.id}</td><td>${h.name}</td><td>${h.level||'—'}</td><td>${h.address||'—'}</td><td>${h.contact_phone||'—'}</td>
+          <td><span class="tag ${h.status==1?'green':'gray'}">${h.status==1?'启用':'停用'}</span></td>
+        </tr>`).join('')||'<tr><td colspan="5">暂无医院</td></tr>'}</tbody></table></div>`;
+    }
+
+    async function renderFinance() {
+      const [ledgers, withdraws] = await Promise.all([Admin.get('/admin/finance/ledgers'), Admin.get('/admin/finance/withdraws')]);
+      const lList = ledgers.data||ledgers.rows||[], wList = withdraws.data||withdraws.rows||[];
+      document.getElementById('content').innerHTML = `
+        <div class="panel">
+          <div class="panel-title">资金流水</div>
+          <table><thead><tr><th>单号</th><th>账户类型</th><th>类型</th><th>方向</th><th>金额</th><th>时间</th></tr></thead>
+          <tbody>${lList.map(l=>`<tr>
+            <td>${l.relation_no||'—'}</td><td>${l.account_type}</td><td>${l.change_type}</td>
+            <td>${l.direction==1?'收入':'支出'}</td><td>¥${Admin.fen(l.amount)}</td><td>${l.create_time}</td>
+          </tr>`).join('')||'<tr><td colspan="6">暂无流水</td></tr>'}</tbody></table>
+        </div>
+        <div class="panel">
+          <div class="panel-title">提现审核</div>
+          <table><thead><tr><th>提现单号</th><th>账户</th><th>金额</th><th>手续费</th><th>审核状态</th><th>操作</th></tr></thead>
+          <tbody>${wList.map(w=>`<tr>
+            <td>${w.withdraw_no}</td><td>${w.account_type}#${w.account_id}</td>
+            <td>¥${Admin.fen(w.amount)}</td><td>¥${Admin.fen(w.fee)}</td>
+            <td><span class="tag ${w.audit_status==1?'green':(w.audit_status==2?'red':'orange')}">${{0:'待审核',1:'已通过',2:'已驳回'}[w.audit_status]}</span></td>
+            <td>${w.audit_status==0?`<button class="btn-sm solid" onclick="auditWithdraw(${w.id},1)">通过</button><button class="btn-sm danger" onclick="auditWithdraw(${w.id},2)">驳回</button>`:'—'}</td>
+          </tr>`).join('')||'<tr><td colspan="6">暂无提现单</td></tr>'}</tbody></table>
+        </div>`;
+    }
+    async function auditWithdraw(id,pass){ await Admin.post('/admin/finance/withdraws/'+id+'/audit',{pass}); Admin.toast('已处理'); renderFinance(); }
+
+    async function renderConfig() {
+      const list = await Admin.get('/admin/configs');
+      document.getElementById('content').innerHTML = `
+        <div class="panel">
+          <div class="panel-title">系统配置</div>
+          <div id="cfgBox">
+            ${list.map(c=>`<div class="field"><label>${c.remark||c.config_key}（${c.config_key}）</label>
+              <input id="cfg_${c.config_key}" value="${c.config_value}"></div>`).join('')||'暂无配置'}
+          </div>
+          <button class="btn" style="width:auto;padding:10px 24px" onclick="saveConfig()">保存配置</button>
+        </div>`;
+    }
+    async function saveConfig(){
+      const inputs = document.querySelectorAll('#cfgBox input');
+      const config = {};
+      inputs.forEach(i=>config[i.id.replace('cfg_','')]=i.value);
+      await Admin.post('/admin/configs/save',{config});
+      Admin.toast('配置已保存');
+    }
+
+    // 初始化
+    renderMenu('dashboard');
+    renderDashboard();
+  </script>
+</body>
+</html>
