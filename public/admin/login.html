@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>后台登录 - 智慧陪诊</title>
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+  <div class="login-wrap">
+    <div class="login-box">
+      <h1>🏥 智慧陪诊平台</h1>
+      <p>平台运营管理后台</p>
+      <div class="field">
+        <label>账号</label>
+        <input id="username" placeholder="请输入账号" value="admin">
+      </div>
+      <div class="field">
+        <label>密码</label>
+        <input id="password" type="password" placeholder="请输入密码" value="admin123">
+      </div>
+      <button class="btn" onclick="login()">登 录</button>
+    </div>
+  </div>
+  <script src="js/admin.js"></script>
+  <script>
+    async function login() {
+      try {
+        const data = await Admin.post('/admin/login', {
+          username: document.getElementById('username').value.trim(),
+          password: document.getElementById('password').value,
+        });
+        Admin.setToken(data.token);
+        location.href = 'index.html';
+      } catch (e) {}
+    }
+  </script>
+</body>
+</html>
