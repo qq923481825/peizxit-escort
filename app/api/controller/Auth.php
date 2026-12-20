@@ -36,7 +36,7 @@ class Auth
                 'status'          => 1,
                 'register_channel'=> 'h5',
                 'create_time'     => date('Y-m-d H:i:s'),
-                'update_time'     => date('Y-m-d H:i:s'),
+                'update_time'      => date('Y-m-d H:i:s'),
             ]);
             $member = Member::find($id);
         }
@@ -80,17 +80,17 @@ class Auth
     }
 
     /**
-     * Companion login by mobile (audit approved)
+     * 陪诊员手机号登录（需已通过审核）
      */
     public function companionLogin(Request $request)
     {
         $mobile = trim((string) $request->post('mobile', ''));
         if (!$mobile) {
-            throw new BusinessException(40000, 'Mobile number required');
+            throw new BusinessException(40000, '请输入手机号');
         }
         $companion = Db::name('companion')->where('mobile', $mobile)->where('audit_status', 1)->find();
         if (!$companion) {
-            throw new BusinessException(40400, 'Companion not found or not approved');
+            throw new BusinessException(40400, '陪诊员不存在或尚未通过审核');
         }
         $token = Jwt::issue([
             'user_type'   => 'companion',
