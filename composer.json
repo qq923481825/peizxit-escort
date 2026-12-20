@@ -12,6 +12,9 @@
         "topthink/think-captcha": "^3.0"
     },
     "autoload": {
+        "files": [
+            "vendor/topthink/framework/src/helper.php"
+        ],
         "psr-4": {
             "app\\": "app",
             "think\\": [
