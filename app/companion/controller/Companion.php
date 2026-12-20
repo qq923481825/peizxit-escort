@@ -13,7 +13,7 @@ class Companion
 {
     private function currentCompanion(Request $request): CompanionModel
     {
-        $companion = CompanionModel::where('user_id', $request->userId)->find();
+        $companion = CompanionModel::where('id', (int) ($request->companionId ?: 0))->find();
         if (!$companion) {
             throw new BusinessException(40400, '陪诊员资料不存在');
         }
